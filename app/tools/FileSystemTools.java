@@ -9,6 +9,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import models.Agent;
 import services.AgentService;
+import services.ConfigService;
 import services.EventLogger;
 
 import java.io.IOException;
@@ -103,7 +104,7 @@ public class FileSystemTools implements ToolRegistry.Tool {
                 'editLines' edits by 1-indexed inclusive line numbers when you already know which lines to change (e.g., after readFile). Operations array entries are {op, startLine, endLine?, content?} with op = 'replace' | 'insert' | 'delete'. Insert places content before startLine (use startLine = lineCount+1 to append). The file's native line endings (LF vs CRLF) and UTF-8 encoding are preserved. All operations validate before any are written; on success the edit is recorded in the event log. \
                 'applyPatch' applies a multi-file patch in OpenClaw/unified-diff format (*** Begin Patch / *** Update File: / *** Add File: / *** Delete File: / *** Move to: / *** End of File / *** End Patch). All files are validated before any are written. \
                 'listFiles' lists a directory. \
-                All paths are relative to the workspace. For rich document formats use the 'documents' tool — and for large rich documents, draft the markdown here via writeFile + appendFile, then call documents.renderDocument with the source path.""";
+                All paths are relative to the workspace. Absolute paths are allowed for the main agent when agent.<name>.shell.allowGlobalPaths=true. For rich document formats use the 'documents' tool — and for large rich documents, draft the markdown here via writeFile + appendFile, then call documents.renderDocument with the source path.""";
     }
 
     @Override
@@ -196,7 +197,7 @@ public class FileSystemTools implements ToolRegistry.Tool {
         var relativePath = args.get("path").getAsString();
         var workspace = AgentService.workspacePath(agent.name);
         try {
-            var target = AgentService.acquireWorkspacePath(agent.name, relativePath);
+            var target = AgentService.resolveToolPath(agent, relativePath);
             return TargetPath.ok(workspace, target);
         } catch (SecurityException e) {
             return TargetPath.err(ERROR_PREFIX_COLON + e.getMessage());
@@ -931,7 +932,7 @@ public class FileSystemTools implements ToolRegistry.Tool {
         for (var op : ops) {
             Path target;
             try {
-                target = AgentService.acquireWorkspacePath(agent.name, op.path());
+                target = AgentService.resolveToolPath(agent, op.path());
             } catch (SecurityException e) {
                 return PatchResolution.err(ERROR_PREFIX_COLON + e.getMessage());
             }
@@ -945,7 +946,7 @@ public class FileSystemTools implements ToolRegistry.Tool {
             Path moveTarget = null;
             if (newPathOpt.isPresent()) {
                 try {
-                    moveTarget = AgentService.acquireWorkspacePath(agent.name, newPathOpt.get());
+                    moveTarget = AgentService.resolveToolPath(agent, newPathOpt.get());
                 } catch (SecurityException e) {
                     return PatchResolution.err(ERROR_PREFIX_COLON + e.getMessage());
                 }

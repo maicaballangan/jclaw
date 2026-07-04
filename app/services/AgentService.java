@@ -789,6 +789,35 @@ public class AgentService {
         return acquireContained(workspacePath(agentName), relativePath);
     }
 
+    /**
+     * Resolve a file-tool path for an agent. Relative paths stay scoped to the
+     * agent workspace. Absolute paths are only accepted when the main agent has
+     * explicitly enabled global paths via
+     * {@code agent.<name>.shell.allowGlobalPaths=true}.
+     */
+    public static Path resolveToolPath(Agent agent, String path) {
+        if (agent == null) {
+            throw new IllegalArgumentException("agent is required");
+        }
+        if (path == null || path.isBlank()) {
+            throw new IllegalArgumentException("path is required");
+        }
+
+        var candidate = Path.of(path);
+        if (candidate.isAbsolute()) {
+            boolean allowGlobal = agent.isMain() && "true".equals(
+                    ConfigService.get("agent." + agent.name + ".shell.allowGlobalPaths", "false"));
+            if (!allowGlobal) {
+                throw new SecurityException(
+                        "Absolute paths require agent.%s.shell.allowGlobalPaths=true and are only honored for the main agent."
+                                .formatted(agent.name));
+            }
+            return candidate.toAbsolutePath().normalize();
+        }
+
+        return acquireWorkspacePath(agent.name, path);
+    }
+
     public static void createWorkspace(String agentName) {
         writeWorkspaceFiles(agentName, false);
     }

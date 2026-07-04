@@ -18,10 +18,10 @@ import services.AgentService;
 import services.RegistrySkillImporter;
 import services.SkillBinaryScanner;
 import services.SkillPromotionService;
+import services.Tx;
 import services.catalog.CatalogPage;
 import services.catalog.CatalogQuery;
 import services.catalog.CatalogRegistry;
-import services.Tx;
 
 import java.io.IOException;
 import java.nio.file.Files;

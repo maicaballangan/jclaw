@@ -87,7 +87,7 @@ public class DocumentsTool implements ToolRegistry.Tool {
                 Use action="appendDocument" to append markdown to a draft file in the workspace — use this for large documents that would exceed your output token budget in a single call. Call with action="appendDocument" repeatedly with the SAME path (use a .md extension, NOT .docx/.pdf — appending text to a binary format is not supported), then call with action="renderDocument" to convert the accumulated draft to the target format. \
                 Use action="renderDocument" to read an existing markdown file from the workspace (via 'sourcePath') and render it to HTML, PDF, or DOCX. \
                 Supports headings, paragraphs, bold/italic/strikethrough, inline and fenced code, bullet and ordered lists, block quotes, tables, and horizontal rules. \
-                All paths are relative to the agent's workspace. \
+                All paths are relative to the agent's workspace. Absolute paths are allowed for the main agent when agent.<name>.shell.allowGlobalPaths=true. \
                 If the target path already exists, the write and render actions pick a non-conflicting name by appending -1, -2, etc. before the extension — the actual written path is reported in the response so you can reference the correct filename in your reply to the user. \
                 XLSX and PPTX authoring is not yet supported.""";
     }
@@ -127,9 +127,9 @@ public class DocumentsTool implements ToolRegistry.Tool {
 
         Path target;
         try {
-            target = AgentService.acquireWorkspacePath(agent.name, relativePath);
-        } catch (SecurityException _) {
-            return "Error: Path '%s' escapes the workspace directory.".formatted(relativePath);
+            target = AgentService.resolveToolPath(agent, relativePath);
+        } catch (SecurityException e) {
+            return "Error: %s".formatted(e.getMessage());
         }
 
         return switch (action) {
@@ -153,9 +153,9 @@ public class DocumentsTool implements ToolRegistry.Tool {
                 var sourceRelative = args.get(ARG_SOURCE_PATH).getAsString();
                 Path source;
                 try {
-                    source = AgentService.acquireWorkspacePath(agent.name, sourceRelative);
-                } catch (SecurityException _) {
-                    yield "Error: sourcePath '%s' escapes the workspace directory.".formatted(sourceRelative);
+                    source = AgentService.resolveToolPath(agent, sourceRelative);
+                } catch (SecurityException e) {
+                    yield "Error: %s".formatted(e.getMessage());
                 }
                 if (!Files.exists(source)) {
                     yield "Error: sourcePath not found: %s".formatted(sourceRelative);

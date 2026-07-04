@@ -6,6 +6,7 @@ import agents.ToolRegistry;
 import models.Agent;
 import models.Task;
 import services.AgentService;
+import services.ConfigService;
 import tools.*;
 
 import java.io.IOException;
@@ -589,6 +590,30 @@ class ToolSystemTest extends UnitTest {
         assertNull(AgentService.resolveWorkspacePath(agent.name, "./../../etc/passwd"));
         assertNull(AgentService.resolveWorkspacePath(agent.name, "../../etc/passwd"));
         assertNull(AgentService.resolveWorkspacePath(agent.name, "/etc/passwd"));
+    }
+
+    @Test
+    void filesystemToolAllowsAbsolutePathForMainAgentWhenGlobalPathsEnabled() throws Exception {
+        var main = new Agent();
+        main.name = Agent.MAIN_AGENT_NAME;
+        main.modelProvider = "openrouter";
+        main.modelId = "gpt-4.1";
+        main.save();
+
+        ConfigService.set("agent." + Agent.MAIN_AGENT_NAME + ".shell.allowGlobalPaths", "true");
+
+        var outsideDir = Files.createTempDirectory("jclaw-filesystem-global");
+        var outsideFile = outsideDir.resolve("outside.txt");
+        try {
+            var args = "{\"action\":\"writeFile\",\"path\":\"" + outsideFile + "\",\"content\":\"hello from global path\"}";
+            var result = ToolRegistry.execute("filesystem", args, main);
+            assertFalse(result.startsWith("Error"), result);
+            assertTrue(Files.exists(outsideFile));
+            assertEquals("hello from global path", Files.readString(outsideFile));
+        } finally {
+            Files.deleteIfExists(outsideFile);
+            Files.deleteIfExists(outsideDir);
+        }
     }
 
     @Test
